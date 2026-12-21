@@ -556,6 +556,17 @@ nav{
   <button class="btn btn-ghost" id="tidyClose">Close</button>
 </div>
 
+<!-- ONE-TIME CALENDAR UPDATE SHEET -->
+<div class="sheet" id="calUpdSheet">
+  <div class="grabber"></div>
+  <h3>Calendar update</h3>
+  <p class="view-sub" style="margin-bottom:12px">Ready when you are. Nothing changes until you tap Apply.</p>
+  <div id="cuBody"></div>
+  <button class="btn btn-primary" id="cuApply" style="margin-top:12px">Apply</button>
+  <button class="btn btn-ghost" id="cuLater">Not now</button>
+  <button class="btn btn-ghost" id="cuSkip" style="font-size:12px;padding:8px">Don't ask again</button>
+</div>
+
 <!-- SETTINGS SHEET -->
 <div class="sheet" id="settingsSheet">
   <div class="grabber"></div>
@@ -740,7 +751,7 @@ const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.event
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
 let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.11.25.1";
+const APP_VERSION="2026.12.21";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -2664,6 +2675,107 @@ $("#tidyBtn").onclick=startTidy;
 $("#tidyApply").onclick=applyTidy;
 $("#tidyClose").onclick=hideSheets;
 
+/* =============== one-time calendar update (Dec 2026) ===============
+   Asked for by Sean: take the chores off the calendar (they live in the Chores tab now) and
+   restart the writing plan so nothing in it starts before Jan 1. Shown once as a sheet; nothing
+   changes until Apply. Writing events move by whole weeks, so every session keeps its weekday,
+   and "Feb 21"-style dates in titles and notes move with them. A copy of the events is saved first. */
+const CAL_UPDATE_ID="2026-12-restart", PLAN_START="2027-01-01";
+const isChoreEvent=e=>/^HOME\s*·/.test(e.title||"");
+const PLAN_PREFIXES=["A","B","OPTIONAL","DECIDE","DEADLINE","AGENTS","PODCAST"];
+const prefixOf=e=>{ const m=String(e.title||"").match(/^([A-Z][A-Z0-9+&]*)\s*·/); return m? m[1] : null; };
+const addDaysYMD=(s,n)=>{ const d=fromYMD(s); d.setDate(d.getDate()+n); return ymd(d); };
+const MON3=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function shiftTextDates(text,refDate,days){
+  // "Feb 21", "Sept 4", "May 22" (no year after it) move by the same number of days
+  return String(text||"").replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(st|nd|rd|th)?\b(?!,?\s*\d{4})/g,(all,mon,day)=>{
+    const mi=MON3.indexOf(mon.slice(0,3)), ref=fromYMD(refDate);
+    let best=null;
+    [-1,0,1].forEach(k=>{ const c=new Date(ref.getFullYear()+k,mi,+day); if(c.getMonth()!==mi) return;
+      if(!best||Math.abs(c-ref)<Math.abs(best-ref)) best=c; });
+    if(!best) return all;
+    best.setDate(best.getDate()+days);
+    return `${MON3[best.getMonth()]} ${best.getDate()}`;
+  });
+}
+function calUpdatePlan(){
+  const chores=events.filter(isChoreEvent);
+  const groups={};
+  events.forEach(e=>{ const p=prefixOf(e); if(!p||p==="HOME") return; (groups[p]=groups[p]||[]).push(e); });
+  const picked=Object.keys(groups).filter(p=>PLAN_PREFIXES.includes(p));
+  const start=picked.flatMap(p=>groups[p]).map(e=>e.date).sort()[0]||null;
+  let days=0;
+  if(start && start<PLAN_START) days=7*Math.ceil((fromYMD(PLAN_START)-fromYMD(start))/864e5/7);
+  return {chores, groups, picked:new Set(picked), start, days};
+}
+let calUpd=null;
+function renderCalUpdate(){
+  const p=calUpd, sel=Object.keys(p.groups).filter(k=>p.picked.has(k)).flatMap(k=>p.groups[k]);
+  const start=sel.map(e=>e.date).sort()[0]||null;
+  p.days= start&&start<PLAN_START? 7*Math.ceil((fromYMD(PLAN_START)-fromYMD(start))/864e5/7) : 0;
+  let h="";
+  if(p.chores.length){
+    h+=`<div class="section-label">Chores</div><label class="tidy-row"><input type="checkbox" id="cuChores" ${p.doChores!==false?"checked":""}>
+      <span>Take ${p.chores.length} chore event${p.chores.length===1?"":"s"} off the calendar<small>They stay in the Chores tab. Outlook drops them too.</small></span></label>`;
+  }
+  if(Object.keys(p.groups).length){
+    h+=`<div class="section-label">Writing plan</div>`;
+    if(p.days) h+=`<p class="view-sub" style="margin-bottom:8px">Everything ticked moves ${p.days/7} week${p.days===7?"":"s"} later, same weekdays. First session: ${esc(niceDate(start))} → <b>${esc(niceDate(addDaysYMD(start,p.days)))}</b>. Dates in the notes move too (Feb 21 → ${esc(shiftTextDates("Feb 21","2027-02-21",p.days))}).</p>`;
+    else h+=`<p class="view-sub" style="margin-bottom:8px">Nothing ticked starts before Jan 1, so nothing needs to move.</p>`;
+    Object.keys(p.groups).sort().forEach(k=>{
+      const list=p.groups[k], ex=[...new Set(list.map(e=>e.title))].slice(0,3).join(" · ");
+      h+=`<label class="tidy-row"><input type="checkbox" data-cup="${esc(k)}" ${p.picked.has(k)?"checked":""}><span><b>${esc(k)} ·</b> ${list.length} event${list.length===1?"":"s"}<small>${esc(ex)}</small></span></label>`;
+    });
+  }
+  $("#cuBody").innerHTML=h;
+}
+$("#cuBody").addEventListener("change",e=>{
+  const t=e.target; if(!calUpd) return;
+  if(t.id==="cuChores") calUpd.doChores=t.checked;
+  if(t.dataset.cup){ t.checked? calUpd.picked.add(t.dataset.cup) : calUpd.picked.delete(t.dataset.cup); renderCalUpdate(); }
+});
+function openCalUpdate(){ calUpd=calUpdatePlan(); renderCalUpdate(); show("calUpdSheet"); }
+async function applyCalUpdate(){
+  const p=calUpd; if(!p) return;
+  $("#cuApply").disabled=true; $("#cuApply").textContent="Working…";
+  try{ localStorage.setItem("specter_backup_"+CAL_UPDATE_ID,JSON.stringify({at:new Date().toISOString(),events})); }catch(e){}
+  const moving=Object.keys(p.groups).filter(k=>p.picked.has(k)).flatMap(k=>p.groups[k]);
+  // Outlook is about to rebuild moved series from SPECTER's copy: make sure SPECTER has the full notes first
+  if(p.days && olConnected()){
+    for(const e of moving){
+      const m=olMap["ev:"+e.id]; if(!m||e.notes) continue;
+      try{ const j=await olGraph("GET",`/me/events/${m.gid}?$select=body`,null,{"Prefer":'outlook.body-content-type="text"'});
+        const t=String(j&&j.body&&j.body.content||"").trim(); if(t) e.notes=t; }catch(err){}
+    }
+  }
+  let removed=0, moved=0;
+  if(p.doChores!==false && p.chores.length){ const ids=new Set(p.chores.map(e=>e.id)); events=events.filter(e=>!ids.has(e.id)); removed=ids.size; }
+  if(p.days){
+    moving.forEach(e=>{
+      const from=e.date;
+      e.date=addDaysYMD(e.date,p.days);
+      if(e.rec&&e.rec.until) e.rec.until=addDaysYMD(e.rec.until,p.days);
+      if(e.excluded) e.excluded=e.excluded.map(x=>addDaysYMD(x,p.days));
+      e.title=shiftTextDates(e.title,from,p.days);
+      if(e.notes) e.notes=shiftTextDates(e.notes,from,p.days);
+      moved++;
+    });
+  }
+  settings.calUpdate=CAL_UPDATE_ID; save(LS.settings,settings);
+  save(LS.events,events); render(); hideSheets();
+  $("#cuApply").disabled=false; $("#cuApply").textContent="Apply";
+  showBanner("Calendar updated",[removed?`${removed} chore events off the calendar`:"",moved?`writing plan moved ${p.days/7} weeks`:""].filter(Boolean).join(" · ")+(olConnected()?" · Outlook will follow":""));
+  calUpd=null;
+}
+$("#cuApply").onclick=applyCalUpdate;
+$("#cuLater").onclick=()=>{ hideSheets(); calUpd=null; };
+$("#cuSkip").onclick=()=>{ settings.calUpdate=CAL_UPDATE_ID; save(LS.settings,settings); hideSheets(); calUpd=null; };
+function maybeCalUpdate(){
+  if(settings.calUpdate===CAL_UPDATE_ID || openSheet) return;
+  const p=calUpdatePlan();
+  if(p.chores.length || p.days) openCalUpdate();
+}
+
 /* =============== rendering =============== */
 function renderHeader(){
   const d=new Date();
@@ -3222,7 +3334,7 @@ refreshOlUI();
 olHandleRedirect().then(back=>{
   // returning from Microsoft sign-in: reopen Settings so the result is visible
   if(back){ syncSettingsUI(); refreshSyncUI(); refreshOlUI(true); show("settingsSheet"); }
-  else{ olSchedule(); checkForUpdate(); dailyFeedRefresh(); }
+  else{ olSchedule(); checkForUpdate(); dailyFeedRefresh(); setTimeout(maybeCalUpdate,600); }
 });
 </script>
 </body>
