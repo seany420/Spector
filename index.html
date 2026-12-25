@@ -304,6 +304,31 @@ nav{
 .cal-cell.past .cal-num{opacity:.5}
 .cal-cell.past .cal-dots{opacity:.5}
 .slash{position:absolute;inset:0;background-size:100% 100%;pointer-events:none;opacity:.88}
+/* ---------- gore layer: blood running down the screen into a sloshing pool ---------- */
+#goreLayer{position:fixed;inset:0;z-index:35;pointer-events:none;overflow:hidden;max-width:560px;margin:0 auto}
+#goreLayer .sdrip{position:absolute;top:0;width:5px;margin-left:-2.5px;background:linear-gradient(#5e0710,#b3121f);border-radius:0 0 3px 3px;transform-origin:top;animation:sdripGrow var(--grow,1.6s) ease-in forwards}
+#goreLayer .sdrip.gone{transition:opacity 1.2s;opacity:0}
+@keyframes sdripGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+#goreLayer .sdrop{position:absolute;width:8px;height:11px;margin-left:-4px;background:#c3121f;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;
+  animation:sdropFall var(--fall,1s) cubic-bezier(.5,0,1,.6) forwards}
+@keyframes sdropFall{from{transform:translateY(0) scaleY(1)}90%{transform:translateY(var(--dist)) scaleY(1.5)}to{transform:translateY(var(--dist)) scaleY(1.5)}}
+#goreLayer .sbit{position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#c3121f;animation:sbit .6s cubic-bezier(.2,.8,.4,1) forwards}
+@keyframes sbit{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+#goreLayer .sring{position:absolute;width:10px;height:4px;margin:-2px -5px;border:2px solid #d7263d;border-radius:50%;animation:sring .7s ease-out forwards}
+@keyframes sring{to{transform:scale(6,3);opacity:0}}
+#goreLayer .stain{position:absolute;width:var(--sz);height:var(--sz);background-size:contain;background-repeat:no-repeat;
+  animation:stainIn .25s ease-out both, stainOut 3s var(--life,14s) ease-in forwards}
+@keyframes stainIn{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:.75}}
+@keyframes stainOut{to{opacity:0;transform:translateY(30px)}}
+/* the pool: two wave layers sliding against each other, plus a slow tilt so it sloshes */
+#gorePool{position:absolute;left:-4%;right:-4%;bottom:0;height:calc(var(--sab,0px) + 36px);animation:slosh 7s ease-in-out infinite;transform-origin:50% 100%}
+#gorePool.bump{animation:slosh 7s ease-in-out infinite, poolBump .5s ease-out}
+#gorePool .wave{position:absolute;left:0;bottom:0;width:200%;height:100%;background-repeat:repeat-x;background-size:50% 100%;animation:waveSlide var(--spd,6s) linear infinite}
+#gorePool .w2{opacity:.7;animation-direction:reverse;--spd:9s;bottom:3px}
+@keyframes waveSlide{to{transform:translateX(-50%)}}
+@keyframes slosh{0%,100%{transform:rotate(0) scaleY(1)}25%{transform:rotate(1.2deg) scaleY(1.08)}50%{transform:rotate(0) scaleY(.94)}75%{transform:rotate(-1.2deg) scaleY(1.08)}}
+@keyframes poolBump{50%{filter:brightness(1.4)}}
+@media (prefers-reduced-motion:reduce){#goreLayer{display:none}}
 /* ---------- gore: the active day bleeds ---------- */
 .cal-cell.bleeding{overflow:visible;z-index:2;border-color:#b3121f;color:#ffe3e6;animation:heartbeat 1.7s ease-in-out infinite}
 .cal-cell.today.dripping{overflow:visible;z-index:1}
@@ -621,6 +646,10 @@ nav{
     <div class="toggle" id="tglGore"></div>
   </div>
   <div class="set-row">
+    <div><div class="s-label">Distant screams</div><div class="s-sub">Every minute or two, faint and far away. Needs Gore effects.</div></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn btn-ghost" id="testScream" style="width:auto;margin:0;padding:8px 12px">Hear one</button><div class="toggle" id="tglScreams"></div></div>
+  </div>
+  <div class="set-row">
     <div><div class="s-label">Slash past days</div><div class="s-sub">Days that are gone get cut and bleed on the calendar</div></div>
     <div class="toggle" id="tglSlash"></div>
   </div>
@@ -792,8 +821,8 @@ const load = (k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){
 const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.events||k===LS.todos){ try{scheduleSync()}catch(e){} try{olSchedule()}catch(e){} } };
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
-let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,swear:true,gore:true,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.12.25.2";
+let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,swear:true,gore:true,screams:true,digest:true,digestTime:"07:30"},load(LS.settings,{}));
+const APP_VERSION="2026.12.26";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -2391,6 +2420,96 @@ function goreBurst(row){
     row.appendChild(g);
   }
 }
+/* =============== gore layer: running blood, splatters, the pool, distant screams =============== */
+let goreLayer=null, goreTimers=[];
+function poolWaveURI(seed,deep){
+  // one tile of a lumpy blood surface; the tile repeats sideways and slides
+  const r=rng(seed); let d="M0 26 L0 12";
+  for(let x=0;x<=200;x+=25) d+=` Q${x+12.5} ${6+r()*10} ${x+25} ${10+r()*5}`;
+  d+=" L200 26 Z";
+  return svgURI(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 26" preserveAspectRatio="none"><path d="${d}" fill="${deep?"#5e0710":"#9e0e1c"}"/><path d="M0 14 Q50 9 100 13 T200 12" stroke="#ff5a6e" stroke-opacity=".35" stroke-width="1.2" fill="none"/></svg>`);
+}
+function goreLayerOn(){
+  if(goreLayer) return;
+  goreLayer=document.createElement("div"); goreLayer.id="goreLayer";
+  goreLayer.innerHTML=`<div id="gorePool"><div class="wave w2" style="background-image:${poolWaveURI("pool2",true).replace(/"/g,"'")}"></div><div class="wave w1" style="background-image:${poolWaveURI("pool1").replace(/"/g,"'")}"></div></div>`;
+  document.body.appendChild(goreLayer);
+  const loop=(fn,min,max)=>{ const t=setTimeout(()=>{ if(!document.hidden) fn(); loop(fn,min,max); }, min+Math.random()*(max-min)); goreTimers.push(t); };
+  loop(spawnDrip,1400,3800);
+  loop(spawnStain,7000,16000);
+  loop(distantScream,40000,110000);
+}
+function goreLayerOff(){ goreTimers.forEach(clearTimeout); goreTimers=[]; if(goreLayer){ goreLayer.remove(); goreLayer=null; } }
+function syncGoreLayer(){ (goreOn()&&!reducedMotion())? goreLayerOn() : goreLayerOff(); }
+function spawnDrip(){
+  if(!goreLayer || goreLayer.querySelectorAll(".sdrip").length>4) return;
+  const W=goreLayer.clientWidth, H=goreLayer.clientHeight, x=W*(.04+Math.random()*.92), len=18+Math.random()*60, grow=1+Math.random()*1.6;
+  const stalk=document.createElement("div"); stalk.className="sdrip";
+  stalk.style.cssText=`left:${x}px;height:${len}px;--grow:${grow}s;width:${3+Math.random()*4}px`;
+  goreLayer.appendChild(stalk);
+  setTimeout(()=>{
+    if(!goreLayer) return;
+    const dist=H-len-18-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sab"))||0), fall=Math.min(1.4,.55+dist/1400);
+    const drop=document.createElement("div"); drop.className="sdrop";
+    drop.style.cssText=`left:${x}px;top:${len-4}px;--dist:${dist}px;--fall:${fall}s`;
+    goreLayer.appendChild(drop);
+    setTimeout(()=>{ drop.remove(); splash(x,H-20); }, fall*1000);
+    setTimeout(()=>{ stalk.classList.add("gone"); setTimeout(()=>stalk.remove(),1300); }, 1500+Math.random()*2500);
+  }, grow*1000);
+}
+function splash(x,y){
+  if(!goreLayer) return;
+  const add=(cls,css)=>{ const e=document.createElement("div"); e.className=cls; e.style.cssText=css; goreLayer.appendChild(e); setTimeout(()=>e.remove(),800); };
+  add("sring",`left:${x}px;top:${y}px`);
+  for(let i=0;i<7;i++){ const a=Math.PI*(1.05+Math.random()*.9), d=12+Math.random()*34;
+    add("sbit",`left:${x}px;top:${y}px;--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px;width:${3+Math.random()*4}px;height:${3+Math.random()*4}px`); }
+  const pool=document.getElementById("gorePool"); if(pool){ pool.classList.remove("bump"); void pool.offsetWidth; pool.classList.add("bump"); }
+}
+function spawnStain(){
+  if(!goreLayer || goreLayer.querySelectorAll(".stain").length>2) return;
+  const W=goreLayer.clientWidth, H=goreLayer.clientHeight, sz=60+Math.random()*110;
+  const e=document.createElement("div"); e.className="stain";
+  e.style.cssText=`left:${Math.random()*(W-sz)}px;top:${H*.1+Math.random()*H*.6}px;--sz:${sz}px;--life:${10+Math.random()*10}s;background-image:${svgURI(splatSVG("stain"+Date.now(),120,120,.7)).replace(/"/g,"'")}`;
+  goreLayer.appendChild(e); setTimeout(()=>e.remove(),26000);
+}
+/* A scream far away: a sawtooth voice with a rising-then-falling wail and vibrato, shaped into an
+   "aah" by two formant filters, muffled by distance and drowned in a long reverb. Built live with
+   Web Audio, so no sound files. Only after the first tap (phones require it), never over the host. */
+let screamCtx=null;
+function screamContext(){
+  if(!screamCtx){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; screamCtx=new C(); }
+  if(screamCtx.state==="suspended") screamCtx.resume();
+  return screamCtx;
+}
+document.addEventListener("touchend",()=>{ if(settings.screams!==false && goreOn()) screamContext(); },{passive:true,once:true});
+function distantScream(force){
+  if(!force && (settings.screams===false || !goreOn() || document.hidden || orb.classList.contains("speaking") || !screamCtx)) return;
+  const ac=screamContext(); if(!ac) return;
+  const t=ac.currentTime+.05, dur=1.2+Math.random()*1.4, base=520+Math.random()*380, peak=base*(1.6+Math.random()*.6);
+  const out=ac.createGain(); out.gain.value=.06+Math.random()*.05;
+  const pan=ac.createStereoPanner? ac.createStereoPanner() : null; if(pan) pan.pan.value=Math.random()*1.6-.8;
+  // distance: muffle the highs, add a long tail
+  const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1400+Math.random()*900;
+  const verb=ac.createConvolver(), len=ac.sampleRate*3, ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6); }
+  verb.buffer=ir;
+  const dry=ac.createGain(); dry.gain.value=.25; const wet=ac.createGain(); wet.gain.value=.9;
+  const voice=ac.createGain(); voice.gain.setValueAtTime(0,t); voice.gain.linearRampToValueAtTime(1,t+.12); voice.gain.setValueAtTime(1,t+dur*.7); voice.gain.exponentialRampToValueAtTime(.001,t+dur);
+  const f1=ac.createBiquadFilter(); f1.type="bandpass"; f1.frequency.value=950; f1.Q.value=6;
+  const f2=ac.createBiquadFilter(); f2.type="bandpass"; f2.frequency.value=2400; f2.Q.value=8;
+  const vib=ac.createOscillator(), vibAmt=ac.createGain(); vib.frequency.value=5+Math.random()*3; vibAmt.gain.value=base*.06; vib.connect(vibAmt);
+  [0,7].forEach(det=>{
+    const o=ac.createOscillator(); o.type="sawtooth"; o.detune.value=det;
+    o.frequency.setValueAtTime(base,t); o.frequency.exponentialRampToValueAtTime(peak,t+dur*.3); o.frequency.exponentialRampToValueAtTime(base*.7,t+dur);
+    vibAmt.connect(o.frequency); o.connect(voice); o.start(t); o.stop(t+dur+.05);
+  });
+  voice.connect(f1); voice.connect(f2); f1.connect(lp); f2.connect(lp);
+  lp.connect(dry); lp.connect(verb); verb.connect(wet);
+  const sum=ac.createGain(); dry.connect(sum); wet.connect(sum); sum.connect(out);
+  (pan? (out.connect(pan), pan) : out).connect(ac.destination);
+  vib.start(t); vib.stop(t+dur+.05);
+}
+document.addEventListener("visibilitychange",()=>{ if(screamCtx){ document.hidden? screamCtx.suspend() : (settings.screams!==false&&screamCtx.resume()); } });
 function handprintSVG(seed){
   // a bloody handprint: palm, four fingers and a thumb, a few drips
   const r=rng(seed), f=n=>n.toFixed(1);
@@ -3134,13 +3253,16 @@ function syncSettingsUI(){
   $("#selKill").value=settings.kill||"random";
   $("#tglSlash").classList.toggle("on",settings.slashPast!==false);
   $("#tglGore").classList.toggle("on",settings.gore!==false);
+  $("#tglScreams").classList.toggle("on",settings.screams!==false);
   $("#tglDigest").classList.toggle("on",settings.digest!==false);
   $("#digestTime").value=settings.digestTime||"07:30";
 }
 $("#selTheme").onchange=e=>{settings.theme=e.target.value;save(LS.settings,settings);render()};
 $("#tglDigest").onclick=()=>{settings.digest=settings.digest===false;save(LS.settings,settings);syncSettingsUI();scheduleSync();olSchedule()};
 $("#digestTime").onchange=e=>{ if(!e.target.value) return; settings.digestTime=e.target.value;save(LS.settings,settings);scheduleSync();olSchedule()};
-$("#tglGore").onclick=()=>{settings.gore=settings.gore===false;save(LS.settings,settings);syncSettingsUI();render()};
+$("#tglGore").onclick=()=>{settings.gore=settings.gore===false;save(LS.settings,settings);syncSettingsUI();render();syncGoreLayer()};
+$("#tglScreams").onclick=()=>{settings.screams=settings.screams===false;save(LS.settings,settings);syncSettingsUI()};
+$("#testScream").onclick=()=>{ screamContext(); distantScream(true); };
 $("#tglSlash").onclick=()=>{settings.slashPast=settings.slashPast===false;save(LS.settings,settings);syncSettingsUI();renderCal()};
 $("#selKill").onchange=e=>{settings.kill=e.target.value;save(LS.settings,settings);render()};
 $("#settingsBtn").onclick=()=>{unlockVoice();syncSettingsUI();refreshSyncUI();refreshOlUI(olRunning);show("settingsSheet");
@@ -3484,6 +3606,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden){checkRem
 render();
 checkReminders();
 refreshOlUI();
+syncGoreLayer();
 olHandleRedirect().then(back=>{
   // returning from Microsoft sign-in: reopen Settings so the result is visible
   if(back){ syncSettingsUI(); refreshSyncUI(); refreshOlUI(true); show("settingsSheet"); }
