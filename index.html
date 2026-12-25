@@ -664,9 +664,10 @@ nav{
   </div>
   <div class="set-row" style="display:block">
     <div class="s-label">Cloud sync (morning brief + Outlook feed)</div>
-    <div class="s-sub" style="margin-bottom:10px">Publishes events + tasks to a small public GitHub repo (raw.githubusercontent.com — gists get blocked by GitHub's own robots rules) so Claude / Cowork can read them. Needs a classic token with only the “public_repo” scope: github.com → Settings → Developer settings → Personal access tokens.</div>
-    <div class="s-sub" style="margin-bottom:10px;color:var(--ember)">This repo is genuinely public — visible in your repo list, not just obscure. Fine for appointment titles and tasks. Nothing that could identify a patient or client, ever.</div>
-    <input type="password" id="ghToken" placeholder="GitHub token (ghp_…)" autocomplete="off" style="width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--bone);font-size:14px;font-family:var(--mono);margin-bottom:8px">
+    <div class="s-sub" style="margin-bottom:10px">Saves events + tasks to your private GitHub repo, where Claude can read them once you've connected it. Use a fine-grained token: github.com → Settings → Developer settings → Fine-grained tokens. Give it only the calendar-feed-9f2 repo, with Contents set to Read and write.</div>
+    <div class="s-sub" id="syncPublicWarn" style="display:none;margin-bottom:10px;color:var(--ember)">This repo is public right now, so anyone can read your calendar. On GitHub, open the repo's Settings → General → Danger Zone → Change visibility → Private.</div>
+    <div class="s-sub" style="margin-bottom:10px">Nothing that could identify a patient or client, ever.</div>
+    <input type="password" id="ghToken" placeholder="GitHub token (github_pat_…)" autocomplete="off" style="width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--bone);font-size:14px;font-family:var(--mono);margin-bottom:8px">
     <div style="display:flex;gap:8px">
       <button class="btn btn-ghost" id="btnSyncEnable" style="margin:0;flex:1">Save token</button>
       <button class="btn btn-ghost" id="btnSyncNow" style="margin:0;flex:1">Sync now</button>
@@ -702,7 +703,7 @@ nav{
   </div>
   <div class="set-row" style="display:block">
     <div class="s-label">Outlook calendar (file / feed)</div>
-    <div class="s-sub" style="margin-bottom:10px">One-time: download a .ics file and import it. Live: with Cloud sync on, SPECTER also publishes <b>specter.ics</b> — subscribe to that URL in Outlook and it keeps itself updated (Outlook refreshes every ~3 hours).</div>
+    <div class="s-sub" style="margin-bottom:10px">One-time: download a .ics file and import it. For live updates, use the direct Outlook connection above. Subscribe links only work on a public repo.</div>
     <div class="set-row" style="border:none;padding:4px 0 10px">
       <div><div class="s-label" style="font-size:14px">Include tasks with due dates</div><div class="s-sub">Shown as all-day “☐” items</div></div>
       <div class="toggle" id="tglIcsTasks"></div>
@@ -751,7 +752,7 @@ const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.event
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
 let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.12.21";
+const APP_VERSION="2026.12.25";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -1841,7 +1842,7 @@ async function exportICS(){
 }
 function hashStr(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); }
 
-/* =============== cloud sync (public GitHub repo, raw.githubusercontent.com) =============== */
+/* =============== cloud sync (private GitHub repo, written through the API) =============== */
 let syncTimer=null;
 const SYNC_PATH="specter-data.json";
 const SYNC_REPO_DEFAULT="calendar-feed-9f2";
@@ -1856,10 +1857,12 @@ function icsUrlFor(){
   return `https://raw.githubusercontent.com/${settings.repoOwner}/${settings.repoName}/${settings.repoBranch}/${ICS_PATH}`;
 }
 function refreshSyncUI(){
-  const url=syncUrlFor();
+  const isPublic=settings.repoPrivate===false;       // public links are dead once the repo is private
+  document.getElementById("syncPublicWarn").style.display=isPublic?"block":"none";
+  const url=isPublic? syncUrlFor() : "";
   const row=document.getElementById("syncUrlRow");
   if(row){ row.style.display=url?"block":"none"; if(url)document.getElementById("syncUrl").value=url; }
-  const iurl=settings.icsPushed? icsUrlFor() : "";
+  const iurl=isPublic&&settings.icsPushed? icsUrlFor() : "";
   const irow=document.getElementById("icsUrlRow");
   if(irow){
     irow.style.display=iurl?"block":"none";
@@ -1892,14 +1895,18 @@ async function ensureRepo(){
   if(!settings.repoName){ settings.repoName=SYNC_REPO_DEFAULT; save(LS.settings,settings); }
   let r=await ghFetch(`https://api.github.com/repos/${settings.repoOwner}/${settings.repoName}`);
   if(r.status===404){
+    // GitHub answers 404 for a private repo the token can't see. If we've synced before, the repo exists: never make a second one.
+    if(settings.repoBranch||settings.dataSha) throw new Error("this token can't see your private repo. Make a new one with access to "+settings.repoName);
     r=await ghFetch("https://api.github.com/user/repos",{method:"POST",body:JSON.stringify({
-      name:settings.repoName, private:false, auto_init:true,
+      name:settings.repoName, private:true, auto_init:true,
       description:"SPECTER data feed (auto-synced, read by morning brief)"
     })});
     if(!r.ok) throw new Error("couldn't create repo — HTTP "+r.status);
   }else if(!r.ok){ throw new Error("repo check failed — HTTP "+r.status); }
   const j=await r.json();
   settings.repoBranch=j.default_branch||"main";
+  settings.repoPrivate=j.private!==false;
+  if(settings.repoPrivate) settings.pagesBase="";
   save(LS.settings,settings);
 }
 async function putFile(path, text, shaKey){
@@ -1919,27 +1926,11 @@ async function putFile(path, text, shaKey){
   const rj=await res.json();
   settings[shaKey] = (rj.content&&rj.content.sha) ? rj.content.sha : null;
 }
-async function ensurePages(){
-  // Try to serve the repo via GitHub Pages (proper text/calendar content type). Needs a token that can manage Pages;
-  // if it can't, we quietly fall back to the raw.githubusercontent.com URL.
-  if(settings.pagesBase) return;
-  if(settings.pagesTried && Date.now()-settings.pagesTried < 864e5) return;
-  settings.pagesTried=Date.now();
-  const api=`https://api.github.com/repos/${settings.repoOwner}/${settings.repoName}/pages`;
-  try{
-    let r=await ghFetch(api);
-    if(r.status===404){
-      r=await ghFetch(api,{method:"POST",body:JSON.stringify({source:{branch:settings.repoBranch,path:"/"}})});
-      if(r.status===409) r=await ghFetch(api); // already enabled
-    }
-    if(r.ok){ const j=await r.json(); settings.pagesBase=j.html_url || `https://${settings.repoOwner.toLowerCase()}.github.io/${settings.repoName}/`; }
-  }catch(e){}
-}
 async function syncPush(opts){
   if(!settings.ghToken) return;
   setSyncStatus("syncing…");
   try{
-    if(!settings.repoOwner||!settings.repoBranch) await ensureRepo();
+    await ensureRepo();                       // also refreshes whether the repo is private
     if(!settings.fileShas) settings.fileShas={};
     if(settings.fileSha && !settings.dataSha) settings.dataSha=settings.fileSha; // migrate old single-file cache
     const payload={app:"SPECTER", updated:new Date().toISOString(), events, todos};
@@ -1951,7 +1942,6 @@ async function syncPush(opts){
       await putFile(ICS_PATH, buildICS(), "icsSha");
       settings.icsSig=sig; settings.icsPushed=true;
     }
-    await ensurePages();
     const now=new Date(); settings.lastSync=`${pad(now.getHours())}:${pad(now.getMinutes())}`; settings.lastSyncDay=todayStr();
     save(LS.settings,settings);
     setSyncStatus("synced "+settings.lastSync+" ✓"); refreshSyncUI();
@@ -1964,7 +1954,7 @@ document.getElementById("btnSyncEnable").onclick=()=>{
   if(v){ settings.ghToken=v; document.getElementById("ghToken").value=""; save(LS.settings,settings); }
   refreshSyncUI(); if(settings.ghToken) syncPush();
 };
-document.getElementById("btnSyncNow").onclick=()=>{ if(!settings.ghToken) return setSyncStatus("paste a token first"); settings.pagesTried=0; syncPush({force:true}); };
+document.getElementById("btnSyncNow").onclick=()=>{ if(!settings.ghToken) return setSyncStatus("paste a token first"); syncPush({force:true}); };
 document.getElementById("btnExportIcs").onclick=exportICS;
 document.getElementById("tglIcsTasks").onclick=()=>{
   settings.icsTasks = settings.icsTasks===false; save(LS.settings,settings);
