@@ -304,6 +304,39 @@ nav{
 .cal-cell.past .cal-num{opacity:.5}
 .cal-cell.past .cal-dots{opacity:.5}
 .slash{position:absolute;inset:0;background-size:100% 100%;pointer-events:none;opacity:.88}
+/* ---------- gore: the active day bleeds ---------- */
+.cal-cell.bleeding{overflow:visible;z-index:2;border-color:#b3121f;color:#ffe3e6;animation:heartbeat 1.7s ease-in-out infinite}
+.cal-cell.today.dripping{overflow:visible;z-index:1}
+.gore-splat{position:absolute;inset:-42%;background-size:contain;background-repeat:no-repeat;background-position:center;z-index:-1;pointer-events:none;animation:splatIn .4s cubic-bezier(.2,1.4,.4,1) both;opacity:.92}
+.bleed{position:absolute;inset:0;pointer-events:none}
+.bleed .pool{position:absolute;left:-1px;right:-1px;top:-1px;height:8px;background:linear-gradient(#5e0710,#a10e1a);border-radius:10px 10px 45% 45%/10px 10px 7px 7px}
+.bleed .drip{position:absolute;top:4px;width:4px;background:linear-gradient(#7a0a12,#c3121f);border-radius:0 0 3px 3px;transform-origin:top;animation:dripGrow 3s ease-in infinite}
+.bleed .drip b{position:absolute;left:50%;bottom:-5px;width:7px;height:8px;margin-left:-3.5px;background:#c3121f;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:dropFall 3s ease-in infinite}
+.bleed .d1{left:16%;height:34%;animation-duration:2.6s}.bleed .d1 b{animation-duration:2.6s}
+.bleed .d2{left:47%;height:58%;width:5px;animation-duration:3.4s;animation-delay:.6s}.bleed .d2 b{animation-duration:3.4s;animation-delay:.6s}
+.bleed .d3{left:76%;height:26%;animation-duration:2.2s;animation-delay:1.1s}.bleed .d3 b{animation-duration:2.2s;animation-delay:1.1s}
+.bleed .d4{left:31%;height:18%;width:3px;animation-duration:4s;animation-delay:1.7s}.bleed .d4 b{animation-duration:4s;animation-delay:1.7s}
+@keyframes dripGrow{0%{transform:scaleY(.12)}55%,100%{transform:scaleY(1)}}
+@keyframes dropFall{0%,50%{transform:translateY(0) scale(1);opacity:1}82%{transform:translateY(48px) scale(.9,1.15);opacity:1}100%{transform:translateY(56px) scale(1.9,.35);opacity:0}}
+@keyframes heartbeat{0%,100%{box-shadow:0 0 0 1px #5e0710,0 0 10px rgba(179,18,31,.45)}12%{box-shadow:0 0 0 2px #b3121f,0 0 22px rgba(215,38,61,.8)}24%{box-shadow:0 0 0 1px #5e0710,0 0 10px rgba(179,18,31,.45)}36%{box-shadow:0 0 0 2px #b3121f,0 0 18px rgba(215,38,61,.7)}}
+@keyframes splatIn{from{transform:scale(.25) rotate(-20deg);opacity:0}to{transform:scale(1) rotate(0);opacity:.92}}
+/* a knife cut across a freshly picked day */
+.cal-cell.just-cut::after{content:"";position:absolute;left:-35%;top:50%;width:170%;height:3px;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff 35%,#ff3b52 55%,transparent);transform:rotate(-38deg) scaleX(0);transform-origin:left;animation:cutSweep .32s ease-out forwards}
+@keyframes cutSweep{70%{transform:rotate(-38deg) scaleX(1);opacity:1}100%{transform:rotate(-38deg) scaleX(1);opacity:0}}
+/* claw slashes across the whole screen when you change tabs */
+.gore-slash{position:fixed;inset:0;z-index:90;pointer-events:none;animation:slashFade .9s ease-out forwards}
+.gore-slash svg{position:absolute;inset:0;width:100%;height:100%}
+.gore-slash path{stroke-dasharray:1400;stroke-dashoffset:1400;animation:slashDraw .22s ease-out forwards}
+.gore-slash path:nth-child(2){animation-delay:.05s}.gore-slash path:nth-child(3){animation-delay:.1s}
+.gore-slash .spray{position:absolute;width:62vmin;height:62vmin;background-size:contain;background-repeat:no-repeat;animation:splatIn .3s .12s ease-out both}
+@keyframes slashDraw{to{stroke-dashoffset:0}}
+@keyframes slashFade{0%,55%{opacity:1}100%{opacity:0}}
+/* body parts flying when a task dies */
+.gib{position:absolute;left:50%;top:50%;font-size:20px;z-index:5;pointer-events:none;animation:gib .9s cubic-bezier(.15,.7,.4,1) forwards}
+@keyframes gib{from{transform:translate(-50%,-50%) scale(.4) rotate(0);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(var(--rot));opacity:0}}
+@media (prefers-reduced-motion:reduce){.cal-cell.bleeding,.bleed *,.gore-splat,.cal-cell.just-cut::after,.gore-slash,.gore-slash *,.gib{animation:none!important}.gore-slash,.gib{display:none}}
+
 .cal-emoji{z-index:1}
 .tidy-card{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .tidy-head{font-family:var(--mono);font-size:12px;color:var(--ecto);margin-bottom:6px}
@@ -358,7 +391,7 @@ nav{
 }
 :root[data-theme="blood"] body{
   background-image:var(--bg-splats);background-repeat:no-repeat;background-attachment:fixed;
-  background-position:left -70px top 150px,right -90px bottom 130px;background-size:280px auto,340px auto;
+  background-position:left -70px top 150px,right -90px bottom 130px,right 6px top 38%,left 4px bottom 26%;background-size:280px auto,340px auto,120px auto,90px auto;
 }
 :root[data-theme="blood"] .btn-primary{color:#fff4f0}
 :root[data-theme="blood"] .wordmark span{text-shadow:0 0 12px rgba(215,38,61,.6)}
@@ -584,6 +617,10 @@ nav{
     </select>
   </div>
   <div class="set-row">
+    <div><div class="s-label">Gore effects</div><div class="s-sub">Bleeding days, screen slashes, flying body parts</div></div>
+    <div class="toggle" id="tglGore"></div>
+  </div>
+  <div class="set-row">
     <div><div class="s-label">Slash past days</div><div class="s-sub">Days that are gone get cut and bleed on the calendar</div></div>
     <div class="toggle" id="tglSlash"></div>
   </div>
@@ -602,6 +639,10 @@ nav{
   <div class="set-row">
     <div><div class="s-label">Voice character</div><div class="s-sub">Horror host: a deep, slow, theatrical narrator</div></div>
     <select id="selVoiceStyle" class="set-select"><option value="host">Horror host</option><option value="plain">Plain</option></select>
+  </div>
+  <div class="set-row">
+    <div><div class="s-label">Swearing</div><div class="s-sub">Lets the horror host curse. Turn it off when little ears are around.</div></div>
+    <div class="toggle" id="tglSwear"></div>
   </div>
   <div class="set-row" style="display:block">
     <div class="set-row" style="border:none;padding:0 0 10px">
@@ -751,8 +792,8 @@ const load = (k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){
 const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.events||k===LS.todos){ try{scheduleSync()}catch(e){} try{olSchedule()}catch(e){} } };
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
-let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.12.25";
+let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,swear:true,gore:true,digest:true,digestTime:"07:30"},load(LS.settings,{}));
+const APP_VERSION="2026.12.25.2";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -898,9 +939,9 @@ function speakDevice(text, done){
    localStorage slot so it never lands in settings, JSON backups, or cloud sync. */
 const OAI_LS="specter_openai_key";
 const oaiKey=()=>{ try{ return localStorage.getItem(OAI_LS)||""; }catch(e){ return ""; } };
-const OAI_HOST=`Voice: a velvet-voiced horror film host from a 1950s midnight movie, a rich, deep baritone with a gleeful, ghoulish undertone.
-Tone: theatrical and conspiratorial, as if letting the listener in on a delicious secret. Savor every word.
-Pacing: slow and deliberate. Linger on the ellipses. Let a soft, wicked chuckle slip out where the script says "heh heh".
+const OAI_HOST=`Voice: a sinister horror villain narrating from the dark, a deep, gravelly baritone dripping with sadistic glee, part velvet midnight-movie host, part cackling crypt keeper.
+Tone: menacing and cruel, savoring every threat, as if leaning in close from right behind the listener. Swear words land hard and nasty.
+Pacing: slow and deliberate, with long ominous pauses at the ellipses. Drop to a threatening whisper on the creepiest lines. Let a low, wicked chuckle slip out where the script says "heh heh".
 Clarity: say every time, date, and name crisply so nothing is misheard.`;
 const OAI_PLAIN="Calm, warm, and clear. Moderate pace. Say every time, date, and name crisply.";
 let ttsAudio=null, audioUnlocked=false;
@@ -1013,7 +1054,11 @@ function linePick(pool,arr){
   try{ localStorage.setItem("specter_recent_lines",JSON.stringify(recentLines)); }catch(e){}
   return i;
 }
-const H=(pool,c={})=>{ const arr=HOST[pool]; return arr[linePick(pool,arr)](c); };
+const H=(pool,c={})=>{
+  const base=HOST[pool]||[], x=(swearOn()&&HOST[pool+"_x"])||[];
+  const arr=x.length? base.concat(x) : base;
+  return arr[linePick(x.length? pool+"+x" : pool,arr)](c);
+};
 const chance=p=>Math.random()<p;
 const HOST={
   greet_morning:[
@@ -1316,6 +1361,75 @@ const HOST={
     c=>"Testing... testing... is anyone alive out there? Heh heh heh.",
     c=>"Ahh, a fresh pair of ears. Make yourself comfortable. You'll be here a while."]
 };
+/* ---------- the host's filthier side ----------
+   With Swearing on, every pool named X also draws from X_x below (and the deck remembers what it
+   said for the combined pool too), so the clean lines and the nasty ones take turns. */
+const swearOn=()=>isHost() && settings.swear!==false;
+Object.assign(HOST,{
+  greet_morning_x:[c=>"Morning, shithead. Rise and bleed.", c=>"Up already? Damn. I was hoping you'd died in your sleep. Kidding. Mostly.", c=>"Good morning, you miserable sack of meat."],
+  greet_afternoon_x:[c=>"Afternoon. Still alive? Huh. Damn.", c=>"Half the day's gone and you're still kicking. Stubborn bastard."],
+  greet_evening_x:[c=>"Evening, you poor doomed creature.", c=>"The sun's down, the knives are out. Hello, bastard."],
+  greet_night_x:[c=>"It's the middle of the goddamn night. Perfect.", c=>"Can't sleep? Good. Neither can the things under your bed."],
+  open_x:[
+    c=>`Listen up, you miserable sack of meat. ${c.On}... ${c.things}.`,
+    c=>`Oh, for fuck's sake. ${c.On}, ${c.things} ${c.are} clawing at the door.`,
+    c=>`Wake the hell up. ${c.On}, ${c.things} ${c.are} waiting to eat you alive.`,
+    c=>`${c.On}? Shit. ${cap(c.things)}. I almost feel sorry for you. Almost.`,
+    c=>`Christ on a coffin. ${c.On}, ${c.things}. Brace yourself, bastard.`,
+    c=>`Here's the goddamn damage ${c.on}: ${c.things}.`,
+    c=>`I spent all night sharpening the knives. ${c.On}, ${c.things}.`,
+    c=>`${cap(c.things)} ${c.on}, and every damn one of ${c.n===1?"it":"them"} wants a piece of you.`,
+    c=>`Rise and bleed. ${c.On}, ${c.things}.`,
+    c=>`You poor, doomed son of a bitch. ${c.On}... ${c.things}.`,
+    c=>`The dead don't rest and neither do you. ${c.On}, ${c.things}. Move your ass.`,
+    c=>`Hell's calendar is open, and your name's all over it. ${c.On}: ${c.things}.`],
+  empty_x:[
+    c=>`Nothing ${c.on}. Not a damn thing. The quiet is suspicious as hell.`,
+    c=>`${c.On}? Empty. Enjoy it, you lucky bastard. It won't last.`,
+    c=>`Not a single fucking thing ${c.on}. Go haunt somebody.`,
+    c=>`Bupkis ${c.on}. Even the worms are disappointed.`,
+    c=>`Nothing on the slab ${c.on}. Hell of a waste of a good knife.`],
+  past_open_x:[c=>`${c.On}? That day's dead and rotting. But here's what crawled through it: ${c.things}.`, c=>`Let's dig up that goddamn corpse of a day. ${c.On}: ${c.things}.`],
+  past_close_x:[c=>"Bury that shit and move on.", c=>"Dead days don't come back. Usually."],
+  close_x:[
+    c=>"Now get the hell out of here.", c=>"Don't fuck it up.", c=>"Go on. Try not to die. Or do. I'm not your mother.",
+    c=>"Move your ass. The clock is bleeding.", c=>"Survive that, you stubborn bastard.", c=>"Sweet nightmares, shithead.",
+    c=>"I'll be in the walls. Watching. Always fucking watching.", c=>"Run. Seriously. Run.", c=>"Bleed well.",
+    c=>"Now piss off. I have bodies to bury."],
+  busy_x:[c=>"Holy shit, that's a lot.", c=>"Damn. They're going to carve you up like a Christmas ham.", c=>"That's a bloodbath of a schedule. Hydrate, you poor bastard."],
+  light_x:[c=>"One thing. One. You lazy bastard.", c=>"Just one? Hell, even a corpse could manage that."],
+  tasks_x:[c=>`And your list is still screaming: ${c.list}. Shut it up.`, c=>`Unfinished shit, rotting on your list: ${c.list}.`, c=>`Still breathing on your list, damn it: ${c.list}.`, c=>`Kill ${c.n===1?"this one":"these"} too, would you: ${c.list}.`],
+  overdue_x:[c=>`And these overdue bastards are still crawling after you: ${c.list}.`, c=>`Overdue, and pissed about it: ${c.list}.`, c=>`You left ${c.n===1?"this":"these"} to rot and now ${c.n===1?"it stinks":"they stink"}: ${c.list}.`],
+  rem_now_x:[c=>`It's ${c.t}. ${c.title}. Now. Move, damn it.`, c=>`${c.title}. Right fucking now. Go.`, c=>`Hey, corpse. ${c.title}. It's ${c.t}. Get going.`, c=>`${c.title} is here, and it's hungry. ${c.t}. Go feed it.`],
+  rem_soon_x:[c=>`${c.title}, ${c.when}. At ${c.t}. Don't make me come get you.`, c=>`Heads up, dumbass. ${c.title}, ${c.when}. ${c.t}.`, c=>`${cap(c.when)}, ${c.title}. ${c.t}. Tick tock, you poor bastard.`,
+    c=>`I smell fear. Or maybe it's ${c.title}, ${c.when}. At ${c.t}.`, c=>`${c.title}. ${cap(c.when)}. ${c.t}. If you're late, I'm keeping your teeth.`],
+  add_event_x:[c=>`Done. ${c.title}, ${c.whenStr}. Carved into your goddamn flesh. Figuratively. Probably.`, c=>`${c.title}, ${c.whenStr}. It's in the book now, and the book doesn't fucking forget.`,
+    c=>`Fine. ${c.title}, ${c.whenStr}. Your funeral.`, c=>`${c.title}... ${c.whenStr}. Nailed to the calendar like a body to a barn door.`, c=>`Got it. ${c.title}, ${c.whenStr}. No take-backs, you masochist.`],
+  add_again_x:[c=>" And the damn thing keeps crawling back.", c=>" Over and over, like a fucking zombie."],
+  add_todo_x:[c=>`${c.title}. Thrown on the pile with the other corpses.${c.due}`, c=>`Added: ${c.title}.${c.due} The list grows. Like a goddamn tumor.`,
+    c=>`${c.title}? Fine. Another one for the meat grinder.${c.due}`, c=>`${c.title}.${c.due} Don't let it rot, you lazy bastard.`],
+  complete_x:[c=>`${c.title}. Dead. Fucking finally.`, c=>`Hell yes. ${c.title} is six feet under.`, c=>`${c.title}... butchered. Messy, but beautiful.`,
+    c=>`You gutted ${c.title}. I'm almost proud, you savage.`, c=>`${c.title} is done. Kick the body on your way out.`, c=>`Another one bleeds out. ${c.title}. Damn, that felt good.`,
+    c=>`${c.title}. Chopped, bagged, buried. Next victim.`],
+  del_task_x:[c=>`${c.title}. Gone. Dumped in the river. Nobody saw a thing.`, c=>`${c.title}? Erased. Like it never fucking existed.`],
+  del_event_x:[c=>`I burned ${c.title}. Don't ask about the smell.`, c=>`${c.title}? Struck off. Good riddance to bad bastards.`],
+  not_found_x:[c=>`${c.q}? There's no ${c.q}, you hallucinating bastard.`, c=>`I dug up the whole damn yard. No ${c.q}.`],
+  del_none_x:[c=>`${c.q}? Nothing by that name. Quit seeing ghosts, dumbass.`],
+  unknown_x:[c=>"What the hell was that? Try again. Something like: add dentist Tuesday at 3 PM.", c=>"I don't speak mumbled corpse. Try: what's on tomorrow.", c=>"Was that English or a death rattle? Say it again, slower, dumbass."],
+  confirm_x:[c=>`${c.main}. ${c.sub} Yes or no? Don't keep me waiting, I've got a body cooling.`, c=>`${c.kind}... ${c.main}. ${c.sub} Say yes, or say no. Just say something, damn it.`],
+  cancel_x:[c=>"Fine. Forget it. Coward.", c=>"Cancelled. Chickenshit.", c=>"No? Whatever. The knife can wait."],
+  closing_x:[c=>"Get lost. I'll be lurking.", c=>"Go on, piss off. Pleasant fucking screams.", c=>"Later, meatbag."],
+  list_empty_x:[c=>"Your list is empty. Every last bastard, slaughtered.", c=>"Nothing left. You absolute butcher."],
+  list_open_x:[c=>`${c.n} miserable ${c.n===1?"task":"tasks"} still breathing, damn it:`, c=>`Here's the shit you haven't killed yet. ${c.n} of them:`],
+  list_close_x:[c=>"Kill them. Kill them all.", c=>"Get to work, you lazy corpse.", c=>"Chop chop, bastard."],
+  test_x:[c=>"Can you hear me, you beautiful bag of bones? Good. I'm in your head now.", c=>"Testing. One, two... I'm standing right behind you. Don't turn around, dumbass."],
+  // menacing asides dropped into day readings now and then
+  menace:[c=>"Something's in the walls tonight.", c=>"Did you lock the back door? You should check.", c=>"I can hear your heartbeat from here. It's fast.",
+    c=>"Don't look under the bed.", c=>"The basement light is on. You didn't leave it on.", c=>"Someone's been in your kitchen. The knives are... rearranged.",
+    c=>"Your shadow moved before you did. Just now.", c=>"Count your fingers later. Humor me."],
+  menace_x:[c=>"Something's in the damn walls again.", c=>"Lock the fucking door. Trust me.", c=>"I can smell you from here. Shower, you animal.",
+    c=>"Whatever's scratching at the window? Don't let the bastard in."]
+});
 function timeOfDay(){ const h=new Date().getHours(); return h<5?"night":h<12?"morning":h<17?"afternoon":h<21?"evening":"night"; }
 function seasonalAside(dateStr){
   const d=fromYMD(dateStr), md=dateStr.slice(5), dow=d.getDay();
@@ -1356,6 +1470,7 @@ function hostAgenda(dateStr, evs, tds, overdue){
   if(tds.length) parts.push(H("tasks",{n:tds.length,list:tds.map(x=>x.title).join(". ")}));
   if(!past && dateStr===t && overdue.length) parts.push(H("overdue",{n:overdue.length,list:overdue.map(x=>x.title).join(". ")}));
   if(!past){ const a=seasonalAside(dateStr); if(a) parts.push(a); }
+  if(!past && chance(.3)) parts.push(H("menace"));
   parts.push(H(past?"past_close":"close"));
   return parts.join(" ");
 }
@@ -1367,7 +1482,8 @@ Rules:
 - Mention EVERY event and task you are given. Keep each title word for word. Write each time exactly as given (for example "3 PM"), in digits.
 - Never invent, drop, or change items, days, or times. If nothing is scheduled, say so.
 - For a past day, speak in the past tense.
-- Gothic puns, graveyard humor, theatrical menace, a wink. Use ellipses for dramatic pauses. "Heh heh heh" at most once.
+- Gothic puns, graveyard humor, real menace: you are a gleefully sadistic horror villain, cruel and threatening in a fun, theatrical way. Use ellipses for dramatic pauses. "Heh heh heh" at most once.
+- If swearing is true, swear freely and creatively (fuck, shit, damn, hell, bastard and the like), aimed at the listener in a teasing, villainous way. Never slurs, nothing hateful about any group. If swearing is false, keep it clean.
 - Fit the time_of_day and any season or weekday that makes for a good joke.
 - No emojis, asterisks, stage directions, quotation marks, or dashes.
 - Do not begin the way any line in avoid_openings begins. Vary your vocabulary every time.`;
@@ -1386,7 +1502,7 @@ async function improvise(kind,facts,must,scripted){
       headers:{"Authorization":"Bearer "+oaiKey(),"Content-Type":"application/json"},
       body:JSON.stringify({model:"gpt-4o-mini",temperature:1.05,max_tokens:220,messages:[
         {role:"system",content:IMPROV_SYS},
-        {role:"user",content:JSON.stringify(Object.assign({kind,time_of_day:timeOfDay(),avoid_openings:improvRecent},facts))}]})});
+        {role:"user",content:JSON.stringify(Object.assign({kind,time_of_day:timeOfDay(),swearing:swearOn(),avoid_openings:improvRecent},facts))}]})});
     clearTimeout(to);
     if(!r.ok) throw new Error("HTTP "+r.status);
     const j=await r.json();
@@ -2248,8 +2364,47 @@ const $=s=>document.querySelector(s);
 const PALETTE=[["#B3001B","Blood"],["#FF7518","Pumpkin"],["#7CCF3A","Slime"],["#8E4FC4","Poison"],
   ["#3D6BC4","Midnight"],["#9BE8C8","Ecto"],["#E8DCC4","Bone"],["#5C5C66","Grave"]];
 const EMOJIS=["🎃","👻","💀","🩸","🔪","🦇","🕷️","🕸️","🧛","🧟","⚰️","🪦","🔥","🌕","🍬","🕯️",
+  "🪓","🗡️","⛓️","🧠","🫀","🦴","👁️","🩻","☠️","🪚","💉","🐀","🪱","🥩","👹","😈",
   "🎂","❤️","⭐","🎉","✈️","🏥","💊","☕"];
 const reducedMotion=()=>window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* =============== gore effects =============== */
+const goreOn=()=>settings.gore!==false;
+const GORE_EMOJI=["💀","🩸","🔪","🪓","🗡️","⚰️","🧟","🫀","🦴","👁️","🧠","🪦","☠️","🩻","🪚","⛓️"];
+const goreEmoji=()=>GORE_EMOJI[Math.floor(Math.random()*GORE_EMOJI.length)];
+const BLEED_HTML=`<span class="bleed"><i class="pool"></i><i class="drip d1"><b></b></i><i class="drip d2"><b></b></i><i class="drip d3"><b></b></i><i class="drip d4"><b></b></i></span>`;
+const goreSplats={};
+function goreSplat(ds){ const v=Math.floor(rng("gore"+ds)()*6); return goreSplats[v]||(goreSplats[v]=svgURI(splatSVG("gorev"+v,160,160,.9))); }
+function goreSlash(){
+  if(!goreOn()||reducedMotion()) return;
+  const r=Math.random, w=innerWidth, h=innerHeight, x0=w*(.1+r()*.3), y0=h*(.1+r()*.2), x1=w*(.6+r()*.3), y1=h*(.7+r()*.2);
+  const path=k=>`<path d="M${x0+k*28} ${y0-k*10} Q${(x0+x1)/2+k*30+40} ${(y0+y1)/2-30} ${x1+k*28} ${y1-k*10}" stroke="${k===1?"#e0233a":"#a10e1a"}" stroke-width="${k===1?9:6}" stroke-linecap="round" fill="none"/>`;
+  const el=document.createElement("div"); el.className="gore-slash";
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}">${path(0)+path(1)+path(2)}</svg><div class="spray" style="left:${(x0+x1)/2-w*.3}px;top:${(y0+y1)/2-w*.3}px;background-image:${svgURI(splatSVG("slash"+Date.now(),200,200,.75)).replace(/"/g,"'")}"></div>`;
+  document.body.appendChild(el); setTimeout(()=>el.remove(),950);
+}
+function goreBurst(row){
+  if(!goreOn()||reducedMotion()) return;
+  for(let i=0;i<7;i++){
+    const g=document.createElement("span"); g.className="gib"; g.textContent=goreEmoji();
+    const a=Math.random()*Math.PI*2, d=50+Math.random()*90;
+    g.style.setProperty("--dx",Math.cos(a)*d+"px"); g.style.setProperty("--dy",Math.sin(a)*d*.6-20+"px"); g.style.setProperty("--rot",(Math.random()*540-270)+"deg");
+    row.appendChild(g);
+  }
+}
+function handprintSVG(seed){
+  // a bloody handprint: palm, four fingers and a thumb, a few drips
+  const r=rng(seed), f=n=>n.toFixed(1);
+  let g=`<ellipse cx="100" cy="135" rx="46" ry="52"/>`;
+  [[58,62,-14],[84,46,-5],[112,44,4],[138,58,13]].forEach(([x,y,a])=>{ g+=`<rect x="${f(x-9)}" y="${f(y-36)}" width="18" height="${f(64+r()*10)}" rx="9" transform="rotate(${a} ${x} ${y+20})"/>`; });
+  g+=`<rect x="140" y="120" width="17" height="52" rx="8.5" transform="rotate(48 148 146)"/>`;
+  for(let i=0;i<4;i++){ const x=66+r()*70, l=20+r()*45; g+=`<rect x="${f(x)}" y="170" width="4" height="${f(l)}" rx="2"/><circle cx="${f(x+2)}" cy="${f(170+l)}" r="3.4"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240"><g fill="#8E0A14" fill-opacity=".55">${g}</g></svg>`;
+}
+function clawSVG(){
+  let g=""; [0,1,2,3].forEach(k=>{ g+=`<path d="M${30+k*34} 10 Q${70+k*34} 150 ${60+k*34} 290" stroke="#8E0A14" stroke-opacity=".45" stroke-width="${7-k%2*2}" stroke-linecap="round" fill="none"/>`; });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">${g}</svg>`;
+}
+
 // seeded PRNG so a given day / task always gets the same splatter
 function rng(seed){
   let h=2166136261; for(const c of String(seed)) h=Math.imul(h^c.charCodeAt(0),16777619);
@@ -2304,7 +2459,7 @@ function applyTheme(){
   if(th==="classic") delete root.dataset.theme; else root.dataset.theme=th;
   if(th!=="classic" && !themeAssets){
     themeAssets=true;
-    root.style.setProperty("--bg-splats",svgURI(splatSVG("bg-a",280,220,.2))+","+svgURI(splatSVG("bg-b",340,260,.16)));
+    root.style.setProperty("--bg-splats",svgURI(splatSVG("bg-a",280,220,.2))+","+svgURI(splatSVG("bg-b",340,260,.16))+","+svgURI(handprintSVG("hand1"))+","+svgURI(clawSVG()));
     root.style.setProperty("--drips",svgURI(dripsSVG()));
     root.style.setProperty("--web",svgURI(webSVG()));
   }
@@ -2380,6 +2535,7 @@ function killTask(t,row){
   if(row.classList.contains("dying")) return;
   row.classList.add("dying","done","killed");
   row.insertAdjacentHTML("beforeend",killHTML(t));
+  goreBurst(row);
   if(navigator.vibrate) try{navigator.vibrate(40)}catch(e){}
   setTimeout(()=>{ t.done=true; save(LS.todos,todos); render(); }, reducedMotion()? 200 : 800);
 }
@@ -2795,7 +2951,7 @@ function renderToday(){
   const evs=eventsOn(t), tds=todosOn(t), overdue=todos.filter(x=>!x.done&&x.due&&x.due<t);
   let html="";
   if(!evs.length&&!tds.length&&!overdue.length){
-    html=`<div class="empty-state"><div class="es-glyph">﴾ ﴿</div><p>Nothing scheduled. The void is quiet.<br>Tap the orb and speak.</p></div>`;
+    html=`<div class="empty-state"><div class="es-glyph">${goreOn()?goreEmoji():"﴾ ﴿"}</div><p>Nothing scheduled. The void is quiet.<br>Tap the orb and speak.</p></div>`;
   }else{
     html+=evs.map(e=>agendaItemHTML(e,t)).join("");
     if(tds.length||overdue.length){
@@ -2817,7 +2973,7 @@ function renderTodos(){
   const open=todos.filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
   const done=todos.filter(t=>t.done);
   let html=open.map(x=>todoRowHTML(x)).join("");
-  if(!open.length) html=`<div class="empty-state"><div class="es-glyph">﴾ ﴿</div><p>The list is empty. It hungers.</p></div>`;
+  if(!open.length) html=`<div class="empty-state"><div class="es-glyph">${goreOn()?goreEmoji():"﴾ ﴿"}</div><p>The list is empty. It hungers.</p></div>`;
   if(done.length) html+=`<div class="section-label">Done (${done.length})</div>`+done.slice(-12).reverse().map(x=>todoRowHTML(x)).join("");
   $("#todoList").innerHTML=html;
 }
@@ -2837,8 +2993,9 @@ function renderCal(){
     const dec=dayDecor(ds), splat=settings.theme==="blood"? cellSplat(ds) : "";
     const past=ds<todayStr() && settings.slashPast!==false;
     const st=(dec.color?`--dc:${dec.color};--dc-bg:${dec.color}40;`:"")+(splat?`background-image:${splat.replace(/"/g,"'")};`:"");
-    html+=`<button class="cal-cell ${other?"other":""} ${ds===todayStr()?"today":""} ${ds===selectedDay?"selected":""} ${dec.color?"decor":""} ${past?"past":""}" data-day="${ds}"${st?` style="${st}"`:""}>
-      ${past?`<span class="slash" style="background-image:${cellSlash(ds).replace(/"/g,"'")}"></span>`:""}${dec.emoji?`<span class="cal-emoji">${esc(dec.emoji)}</span>`:""}<span class="cal-num">${d.getDate()}</span><span class="cal-dots">${dots}</span></button>`;
+    const isSel=ds===selectedDay, isToday=ds===todayStr(), gore=goreOn()&&(isSel||isToday);
+    html+=`<button class="cal-cell ${other?"other":""} ${isToday?"today":""} ${isSel?"selected":""} ${dec.color?"decor":""} ${past?"past":""} ${gore&&isSel?"bleeding":""} ${gore&&isToday&&!isSel?"dripping":""}" data-day="${ds}"${st?` style="${st}"`:""}>
+      ${gore&&isSel?`<span class="gore-splat" style="background-image:${goreSplat(ds).replace(/"/g,"'")}"></span>`:""}${gore?BLEED_HTML:""}${past?`<span class="slash" style="background-image:${cellSlash(ds).replace(/"/g,"'")}"></span>`:""}${dec.emoji?`<span class="cal-emoji">${esc(dec.emoji)}</span>`:""}<span class="cal-num">${d.getDate()}</span><span class="cal-dots">${dots}</span></button>`;
   }
   $("#calGrid").innerHTML=html;
   const se=dayDecor(selectedDay).emoji;
@@ -2960,6 +3117,7 @@ function syncSettingsUI(){
   $("#rngRate").value=settings.rate;
   $("#rngPitch").value=settings.pitch;
   $("#selVoiceStyle").value=settings.voiceStyle;
+  $("#tglSwear").classList.toggle("on",settings.swear!==false);
   $("#tglReadTap").classList.toggle("on",settings.readTap!==false);
   loadVoices();
   $("#versionNote").textContent="SPECTER version "+APP_VERSION;
@@ -2975,12 +3133,14 @@ function syncSettingsUI(){
   $("#selTheme").value=settings.theme||"classic";
   $("#selKill").value=settings.kill||"random";
   $("#tglSlash").classList.toggle("on",settings.slashPast!==false);
+  $("#tglGore").classList.toggle("on",settings.gore!==false);
   $("#tglDigest").classList.toggle("on",settings.digest!==false);
   $("#digestTime").value=settings.digestTime||"07:30";
 }
 $("#selTheme").onchange=e=>{settings.theme=e.target.value;save(LS.settings,settings);render()};
 $("#tglDigest").onclick=()=>{settings.digest=settings.digest===false;save(LS.settings,settings);syncSettingsUI();scheduleSync();olSchedule()};
 $("#digestTime").onchange=e=>{ if(!e.target.value) return; settings.digestTime=e.target.value;save(LS.settings,settings);scheduleSync();olSchedule()};
+$("#tglGore").onclick=()=>{settings.gore=settings.gore===false;save(LS.settings,settings);syncSettingsUI();render()};
 $("#tglSlash").onclick=()=>{settings.slashPast=settings.slashPast===false;save(LS.settings,settings);syncSettingsUI();renderCal()};
 $("#selKill").onchange=e=>{settings.kill=e.target.value;save(LS.settings,settings);render()};
 $("#settingsBtn").onclick=()=>{unlockVoice();syncSettingsUI();refreshSyncUI();refreshOlUI(olRunning);show("settingsSheet");
@@ -3002,6 +3162,7 @@ $("#btnOaiSave").onclick=()=>{
   $("#oaiKey").value=""; syncSettingsUI(); oaiStatus("Key saved. Tap Test to hear it.");
 };
 $("#btnOaiForget").onclick=()=>{ try{ localStorage.removeItem(OAI_LS); }catch(e){} syncSettingsUI(); oaiStatus("Key removed from this phone."); };
+$("#tglSwear").onclick=()=>{settings.swear=settings.swear===false;save(LS.settings,settings);syncSettingsUI()};
 $("#selVoiceStyle").onchange=e=>{settings.voiceStyle=e.target.value;save(LS.settings,settings);loadVoices()};
 $("#selVoice").onchange=e=>{settings.voiceName=e.target.value;save(LS.settings,settings)};
 $("#rngPitch").oninput=e=>{settings.pitch=Number(e.target.value);save(LS.settings,settings)};
@@ -3246,6 +3407,7 @@ $("#vsText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#vsTextGo").cl
 
 /* =============== tabs & list interactions =============== */
 function showView(name){
+  if(!document.getElementById("view-"+name).classList.contains("active")) goreSlash();
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===name));
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
   $("#view-"+name).classList.add("active");
@@ -3276,6 +3438,7 @@ document.addEventListener("click",e=>{
   const cell=e.target.closest("[data-day]");
   if(cell){
     selectedDay=cell.dataset.day; renderCal();
+    if(goreOn()&&!reducedMotion()){ const c=document.querySelector(`.cal-cell[data-day="${selectedDay}"]`); if(c){ c.classList.add("just-cut"); setTimeout(()=>c.classList.remove("just-cut"),400); } }
     if(settings.readTap!==false){ unlockVoice(); readAgenda(selectedDay); }
     return;
   }
