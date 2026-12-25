@@ -321,13 +321,26 @@ nav{
 @keyframes stainIn{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:.75}}
 @keyframes stainOut{to{opacity:0;transform:translateY(30px)}}
 /* the pool: two wave layers sliding against each other, plus a slow tilt so it sloshes */
-#gorePool{position:absolute;left:-4%;right:-4%;bottom:0;height:calc(var(--sab,0px) + 36px);animation:slosh 7s ease-in-out infinite;transform-origin:50% 100%}
+#gorePool{position:absolute;left:-4%;right:-4%;bottom:0;height:calc(var(--sab,0px) + 26px);animation:slosh 7s ease-in-out infinite;transform-origin:50% 100%}
 #gorePool.bump{animation:slosh 7s ease-in-out infinite, poolBump .5s ease-out}
 #gorePool .wave{position:absolute;left:0;bottom:0;width:200%;height:100%;background-repeat:repeat-x;background-size:50% 100%;animation:waveSlide var(--spd,6s) linear infinite}
 #gorePool .w2{opacity:.7;animation-direction:reverse;--spd:9s;bottom:3px}
 @keyframes waveSlide{to{transform:translateX(-50%)}}
 @keyframes slosh{0%,100%{transform:rotate(0) scaleY(1)}25%{transform:rotate(1.2deg) scaleY(1.08)}50%{transform:rotate(0) scaleY(.94)}75%{transform:rotate(-1.2deg) scaleY(1.08)}}
 @keyframes poolBump{50%{filter:brightness(1.4)}}
+/* oozing trails: from the selected day box, or from a splat on the "glass", down into the pool */
+#goreLayer .gdrip{position:absolute;margin-left:-2px;background:linear-gradient(#7a0a12,#b3121f 70%,#c3121f);border-radius:2px 2px 4px 4px;
+  transform-origin:top;transform:scaleY(0);animation:ooze var(--dur,5s) cubic-bezier(.45,.05,.75,.6) forwards}
+#goreLayer .gdrip::after{content:"";position:absolute;left:50%;bottom:-5px;width:9px;height:10px;margin-left:-4.5px;background:#c3121f;border-radius:50% 50% 50% 50%/60% 60% 40% 40%}
+#goreLayer .gdrip.gone{transition:opacity 2.2s;opacity:0}
+@keyframes ooze{to{transform:scaleY(1)}}
+/* pimple pop: blobs fly at the glass, swelling as they come, then go flat as splats */
+#goreLayer .pblob{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff5a6e,#a10e1a 60%);
+  animation:pblob var(--t,.28s) cubic-bezier(.2,.9,.4,1) forwards}
+@keyframes pblob{from{transform:translate(0,0) scale(.3)}to{transform:translate(var(--dx),var(--dy)) scale(var(--s,2.2))}}
+#goreLayer .pop{position:absolute;width:var(--sz);height:var(--sz);margin:calc(var(--sz) / -2);background-size:contain;background-repeat:no-repeat;
+  animation:popHit .12s ease-out both, stainOut 2.5s var(--life,12s) ease-in forwards}
+@keyframes popHit{from{transform:scale(.4);opacity:.6}60%{transform:scale(1.12,.9)}to{transform:scale(1);opacity:.85}}
 @media (prefers-reduced-motion:reduce){#goreLayer{display:none}}
 /* ---------- gore: the active day bleeds ---------- */
 .cal-cell.bleeding{overflow:visible;z-index:2;border-color:#b3121f;color:#ffe3e6;animation:heartbeat 1.7s ease-in-out infinite}
@@ -822,7 +835,7 @@ const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.event
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
 let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,swear:true,gore:true,screams:true,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.12.26";
+const APP_VERSION="2026.12.26.2";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -2436,6 +2449,7 @@ function goreLayerOn(){
   document.body.appendChild(goreLayer);
   const loop=(fn,min,max)=>{ const t=setTimeout(()=>{ if(!document.hidden) fn(); loop(fn,min,max); }, min+Math.random()*(max-min)); goreTimers.push(t); };
   loop(spawnDrip,1400,3800);
+  loop(cellOoze,1600,3400);
   loop(spawnStain,7000,16000);
   loop(distantScream,40000,110000);
 }
@@ -2456,6 +2470,62 @@ function spawnDrip(){
     setTimeout(()=>{ drop.remove(); splash(x,H-20); }, fall*1000);
     setTimeout(()=>{ stalk.classList.add("gone"); setTimeout(()=>stalk.remove(),1300); }, 1500+Math.random()*2500);
   }, grow*1000);
+}
+/* ---------- blood oozing from the selected day, and the pimple pop ---------- */
+function layerXY(rect){ const L=goreLayer.getBoundingClientRect(); return {x:rect.left-L.left, y:rect.top-L.top, w:rect.width, h:rect.height}; }
+function poolTopY(){ const p=document.getElementById("gorePool"); return p? p.getBoundingClientRect().top-goreLayer.getBoundingClientRect().top+14 : goreLayer.clientHeight-22; }
+function oozeTrail(x,y,dur,w){
+  // a trail that creeps from (x,y) down to the pool and splashes when it arrives
+  if(!goreLayer || goreLayer.querySelectorAll(".gdrip").length>16) return;
+  const len=poolTopY()-y; if(len<20) return;
+  const d=document.createElement("div"); d.className="gdrip";
+  d.style.cssText=`left:${x}px;top:${y}px;height:${len}px;width:${w||3+Math.random()*3}px;--dur:${dur}s`;
+  goreLayer.appendChild(d);
+  setTimeout(()=>{ splash(x,poolTopY()); setTimeout(()=>{ d.classList.add("gone"); setTimeout(()=>d.remove(),2300); }, 900+Math.random()*1500); }, dur*1000);
+}
+function selectedCellRect(){
+  if(!$("#view-cal").classList.contains("active")) return null;
+  const c=document.querySelector(".cal-cell.bleeding"); if(!c) return null;
+  const r=c.getBoundingClientRect(); return (r.bottom<0||r.top>innerHeight)? null : r;
+}
+function cellOoze(){
+  if(!goreLayer) return;
+  const r=selectedCellRect(); if(!r) return;
+  const b=layerXY(r);
+  oozeTrail(b.x+b.w*(.2+Math.random()*.6), b.y+b.h-2, 3.5+Math.random()*4, 3+Math.random()*3);
+}
+function squelch(){
+  // a short wet pop: a noise burst swept down through a resonant lowpass
+  const ac=screamCtx; if(!ac || settings.screams===false) return;
+  const t=ac.currentTime, len=Math.floor(ac.sampleRate*.18), buf=ac.createBuffer(1,len,ac.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const src=ac.createBufferSource(); src.buffer=buf;
+  const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.Q.value=9; lp.frequency.setValueAtTime(1800,t); lp.frequency.exponentialRampToValueAtTime(160,t+.16);
+  const g=ac.createGain(); g.gain.value=.35;
+  src.connect(lp); lp.connect(g); g.connect(ac.destination); src.start(t);
+}
+function popCell(cell){
+  if(!goreLayer || !cell) return;
+  const b=layerXY(cell.getBoundingClientRect()), cx=b.x+b.w/2, cy=b.y+b.h/2, W=goreLayer.clientWidth, H=goreLayer.clientHeight;
+  if(navigator.vibrate) try{ navigator.vibrate([18,30,40]); }catch(e){}
+  squelch();
+  const hit=(x,y,sz,life,drip)=>{
+    const s=document.createElement("div"); s.className="pop";
+    s.style.cssText=`left:${x}px;top:${y}px;--sz:${sz}px;--life:${life}s;background-image:${svgURI(splatSVG("pop"+Math.random(),120,120,.88)).replace(/"/g,"'")}`;
+    goreLayer.appendChild(s); setTimeout(()=>s.remove(),(life+2.6)*1000);
+    if(drip) setTimeout(()=>oozeTrail(x+(Math.random()-.5)*sz*.3, y+sz*.25, 4+Math.random()*6), 250+Math.random()*900);
+  };
+  hit(cx,cy,b.w*1.5,9,true);                                   // the burst on the box itself
+  const n=9+Math.floor(Math.random()*6);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, dist=30+Math.pow(Math.random(),.7)*170;
+    const tx=Math.max(8,Math.min(W-8,cx+Math.cos(a)*dist)), ty=Math.max(8,Math.min(H-60,cy+Math.sin(a)*dist*.85));
+    const t=.18+Math.random()*.16, sc=1.4+Math.random()*1.8;
+    const p=document.createElement("div"); p.className="pblob";
+    p.style.cssText=`left:${cx}px;top:${cy}px;--dx:${tx-cx}px;--dy:${ty-cy}px;--t:${t}s;--s:${sc}`;
+    goreLayer.appendChild(p);
+    setTimeout(()=>{ p.remove(); hit(tx,ty,18+sc*16,7+Math.random()*6,Math.random()<.75); }, t*1000);
+  }
 }
 function splash(x,y){
   if(!goreLayer) return;
@@ -3560,7 +3630,7 @@ document.addEventListener("click",e=>{
   const cell=e.target.closest("[data-day]");
   if(cell){
     selectedDay=cell.dataset.day; renderCal();
-    if(goreOn()&&!reducedMotion()){ const c=document.querySelector(`.cal-cell[data-day="${selectedDay}"]`); if(c){ c.classList.add("just-cut"); setTimeout(()=>c.classList.remove("just-cut"),400); } }
+    if(goreOn()&&!reducedMotion()){ const c=document.querySelector(`.cal-cell[data-day="${selectedDay}"]`); if(c){ c.classList.add("just-cut"); setTimeout(()=>c.classList.remove("just-cut"),400); popCell(c); setTimeout(cellOoze,500); } }
     if(settings.readTap!==false){ unlockVoice(); readAgenda(selectedDay); }
     return;
   }
