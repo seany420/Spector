@@ -837,7 +837,7 @@ const save = (k,v)=>{ localStorage.setItem(k,JSON.stringify(v)); if(k===LS.event
 let events = load(LS.events,[]);
 let todos  = load(LS.todos,[]);
 let settings = Object.assign({announce:true,confirm:true,handsFree:true,rate:1.0,defRem:"15",theme:"classic",kill:"random",voiceStyle:"host",voiceName:"",pitch:0.7,readTap:true,slashPast:true,engine:"device",oaiVoice:"onyx",improvise:false,swear:true,gore:true,screams:true,digest:true,digestTime:"07:30"},load(LS.settings,{}));
-const APP_VERSION="2026.12.26.3";
+const APP_VERSION="2026.12.27";
 let days = load(LS.days,{}); // "YYYY-MM-DD" → {color, emoji}
 let fired = load(LS.fired,{});
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -3016,6 +3016,38 @@ function applyTidy(){
   tidyPlan=null;
 }
 $("#tidyBtn").onclick=startTidy;
+
+/* ---------- automatic pull from Outlook ----------
+   Quietly does the Outlook half of Tidy up on open, on return to the app, and every 5 minutes:
+   new Outlook events come in, edited ones update, and one-off events deleted in Outlook are
+   removed (a copy of each removed event is kept). Duplicates still wait for Tidy up's review. */
+let lastAutoPull=0, autoPulling=false;
+async function autoPull(force){
+  if(!olConnected() || autoPulling || openSheet==="tidySheet" || document.hidden) return;
+  if(!force && Date.now()-lastAutoPull<5*60000) return;
+  autoPulling=true; lastAutoPull=Date.now();
+  try{
+    while(olRunning) await sleep(300);
+    await olSync();                                   // our own waiting edits go out first, so they win
+    while(olRunning) await sleep(300);
+    const rep={added:[],updated:[],gone:[]};
+    olRunning=true;
+    try{ await pullOutlook(rep); } finally{ olRunning=false; }
+    if(rep.gone.length){
+      const gone=events.filter(e=>rep.gone.includes(e.id));
+      try{ const kept=load("specter_autopull_removed",[]); localStorage.setItem("specter_autopull_removed",JSON.stringify(gone.concat(kept).slice(0,60))); }catch(e){}
+      events=events.filter(e=>!rep.gone.includes(e.id)); save(LS.events,events);
+    }
+    const n=rep.added.length+rep.updated.length+rep.gone.length;
+    if(n){
+      render();
+      const bits=[]; if(rep.added.length) bits.push(rep.added.length+" new"); if(rep.updated.length) bits.push(rep.updated.length+" changed"); if(rep.gone.length) bits.push(rep.gone.length+" removed");
+      showBanner("Updated from Outlook", bits.join(" · ")+(n<=3? " · "+[...rep.added,...rep.updated].slice(0,3).join(", ") : ""));
+    }
+  }catch(e){ /* offline or signed out: Settings shows the Outlook status; try again next time */ }
+  finally{ autoPulling=false; }
+}
+setInterval(()=>autoPull(),60000);
 $("#tidyApply").onclick=applyTidy;
 $("#tidyClose").onclick=hideSheets;
 
@@ -3680,7 +3712,7 @@ let lastDay=todayStr();
 setInterval(()=>{ if(todayStr()!==lastDay){lastDay=todayStr();render();} },30000);
 // the briefing window rolls forward daily, so refresh the feed the first time SPECTER opens each day
 const dailyFeedRefresh=()=>{ if(settings.ghToken && settings.lastSyncDay!==todayStr()) scheduleSync(); };
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){checkReminders();render();olSchedule();checkForUpdate();dailyFeedRefresh();} });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){checkReminders();render();olSchedule();checkForUpdate();dailyFeedRefresh();setTimeout(()=>autoPull(true),2500);} });
 
 render();
 checkReminders();
@@ -3689,7 +3721,7 @@ syncGoreLayer();
 olHandleRedirect().then(back=>{
   // returning from Microsoft sign-in: reopen Settings so the result is visible
   if(back){ syncSettingsUI(); refreshSyncUI(); refreshOlUI(true); show("settingsSheet"); }
-  else{ olSchedule(); checkForUpdate(); dailyFeedRefresh(); setTimeout(maybeCalUpdate,600); }
+  else{ olSchedule(); checkForUpdate(); dailyFeedRefresh(); setTimeout(maybeCalUpdate,600); setTimeout(()=>autoPull(true),3000); }
 });
 </script>
 </body>
